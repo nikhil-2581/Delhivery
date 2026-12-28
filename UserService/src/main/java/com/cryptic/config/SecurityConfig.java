@@ -5,7 +5,8 @@ import com.cryptic.service.OAuth2SuccessHandler;
 import com.cryptic.service.OAuth2UserService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -13,6 +14,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
@@ -32,49 +34,44 @@ public class SecurityConfig {
         this.oAuth2SuccessHandler = oAuth2SuccessHandler;
     }
 
+    /**
+     * Chain 1: the browser-based OAuth2 authorization-code flow.
+     * It needs an HTTP session, because Spring stores the authorization request
+     * (state parameter, CSRF protection for the redirect) between the redirect to
+     * Google/GitHub and the callback. It only matches the OAuth2 paths.
+     */
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    @Order(1)
+    public SecurityFilterChain oauth2Chain(HttpSecurity http) throws Exception {
         return http
-                .csrf(csrf -> csrf.disable())
-
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(
-                                SessionCreationPolicy.IF_REQUIRED))
-
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                "/",
-                                "/login",
-                                "/oauth2/**",
-                                "/login/oauth2/**"
-                        ).permitAll()
-
-                        .requestMatchers(HttpMethod.POST, "/orders")
-                        .hasRole("CUSTOMER")
-
-                        .requestMatchers(HttpMethod.GET, "/orders/**")
-                        .authenticated()
-
-                        .requestMatchers(
-                                HttpMethod.PATCH,
-                                "/orders/*/status")
-                        .hasAnyRole("DRIVER", "ADMIN")
-
-                        .anyRequest().authenticated()
-                )
-
+                .securityMatcher("/oauth2/**", "/login/**")
+                .sessionManagement(s -> s.sessionCreationPolicy(
+                        SessionCreationPolicy.IF_REQUIRED))
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .oauth2Login(oauth2 -> oauth2
-                        .userInfoEndpoint(userInfo -> userInfo
-                                .userService(oAuth2UserService)
-                        )
-                        .successHandler(oAuth2SuccessHandler)
-                )
+                        .userInfoEndpoint(u -> u.userService(oAuth2UserService))
+                        .successHandler(oAuth2SuccessHandler))
+                .build();
+    }
 
-                .addFilterBefore(
-                        jwtAuthFilter,
-                        UsernamePasswordAuthenticationFilter.class
-                )
-
+    /**
+     * Chain 2: the REST API. Fully stateless, JWT in the Authorization header.
+     * Unauthenticated calls get a 401 instead of a redirect to a login page.
+     */
+    @Bean
+    @Order(2)
+    public SecurityFilterChain apiChain(HttpSecurity http) throws Exception {
+        return http
+                .csrf(csrf -> csrf.disable())   // no cookies or sessions, so no CSRF surface
+                .sessionManagement(s -> s.sessionCreationPolicy(
+                        SessionCreationPolicy.STATELESS))
+                .exceptionHandling(e -> e.authenticationEntryPoint(
+                        new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/auth/**").permitAll()
+                        .anyRequest().authenticated())
+                .addFilterBefore(jwtAuthFilter,
+                        UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 

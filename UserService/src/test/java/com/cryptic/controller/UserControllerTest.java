@@ -10,6 +10,7 @@ import com.cryptic.security.JwtService;
 import com.cryptic.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.security.oauth2.client.servlet.OAuth2ClientAutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -28,7 +29,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         controllers = UserController.class,
         excludeAutoConfiguration = {
                 SecurityAutoConfiguration.class,
-                SecurityFilterAutoConfiguration.class
+                SecurityFilterAutoConfiguration.class,
+                OAuth2ClientAutoConfiguration.class
         }
 )
 public class UserControllerTest {
