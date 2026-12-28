@@ -30,7 +30,7 @@ IDE: IntelliJ IDEA on macOS. Check `docker-compose.yml` for the real host ports 
 - 2 Tests (unit, MockMvc, integration with H2): done at the time, needs re-verification after editions 4 and 5
 - 3 PostgreSQL + MongoDB + Flyway + Docker Compose: done
 - 4 JWT security and roles: done
-- 5 OAuth2 login (Google, GitHub) with profile completion: code written, NOT verified end to end
+- 5 OAuth2 login (Google, GitHub) with profile completion: verified end to end on 2026-12-28 (GitHub new user, Google existing user, tests green). Remaining gate: the Edition 6 blockers below.
   - New OAuth2 user -> 202 `PROFILE_INCOMPLETE` -> `POST /auth/oauth2/complete-profile` (name, phone) -> JWT. Existing user -> JWT directly.
 - 6 Docker per service, Compose orchestration, LocalStack (S3, SQS): not started
 - 7 Kafka events (ORDER_CREATED, ORDER_COMPLETED, tracking-service location updates): not started
@@ -42,11 +42,12 @@ Rule: do not start the next edition until the current one is stable and its test
 
 ## Known problems to fix first
 
-- Flyway is currently disabled and `spring.jpa.hibernate.ddl-auto=update` is used while building. The Flyway migrations V1-V5 are out of sync with the entities (for example `profile_complete` is missing from V5). Plan: once the schema is stable, write one clean baseline migration, then re-enable Flyway with `ddl-auto=validate`.
-- Migration files were once nested under an extra `resources/` folder. Confirm they live at `src/main/resources/db/migration`.
-- Tests were fixed for editions 2-4 but are likely stale after OAuth2 (entity constructors changed). `@WebMvcTest` tests need `@MockBean JwtService` and `@MockBean JwtAuthFilter`, plus `@WithMockUser(roles = ...)` on secured endpoints.
-- `SecurityConfig` in UserService has session handling that conflicts between STATELESS and the OAuth2 redirect flow. Review it.
-- Secrets (`jwt.secret`, Google and GitHub client secrets, DB passwords) must not be committed. Move them to environment variables or an untracked properties file.
+- DECISION (2026-12-28): Flyway is paused until the very last edition (and only if needed). Services run with `spring.flyway.enabled=false` and `ddl-auto=update`. The V1-V5 files are stale and ignored; do not edit them. Known consequence: on a brand-new database UserService fails with `type "user_role" does not exist` (the entity uses a Postgres named enum that only the old V4 migration created). Fix before Edition 6 (fresh containers): map `role` as a plain `@Enumerated(STRING)` varchar and convert the local column once.
+- BLOCKERS before starting Edition 6 (do not skip):
+  1. `POST /orders` trusts `userId` in the body, so any CUSTOMER can order for any user. Derive the user from the JWT (add `GET /users/me` in UserService, relay token as now) and drop `userId` from the request.
+  2. `GET /users/{id}` returns any user's profile to any logged-in user. Restrict to self or ADMIN, and give OrderService a narrow path it needs (for example `/users/me` plus an ADMIN/DRIVER-only lookup).
+  3. Git history: 9 local commits still contain literal OAuth client ids/secrets (origin/main has none). Scrub them before any push; never push local main as is.
+- Secrets live in environment variables (`.env`, gitignored; template in `.env.example`): `JWT_SECRET`, `DB_PASSWORD`, `MONGO_PASSWORD`, Google and GitHub client ids/secrets. IntelliJ run configurations must load `.env`. Never commit real values.
 
 ## Working agreement
 
