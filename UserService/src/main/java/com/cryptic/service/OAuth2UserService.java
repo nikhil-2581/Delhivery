@@ -10,6 +10,8 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
@@ -103,12 +105,6 @@ public class OAuth2UserService
 
     private String extractGithubEmail(OAuth2UserRequest request) {
 
-        String emailFromProfile = request
-                .getClientRegistration()
-                .getProviderDetails()
-                .getUserInfoEndpoint()
-                .getUri();
-
         RestTemplate restTemplate = new RestTemplate();
 
         HttpHeaders headers = new HttpHeaders();
@@ -124,13 +120,21 @@ public class OAuth2UserService
         HttpEntity<Void> entity =
                 new HttpEntity<>(headers);
 
-        ResponseEntity<List> response =
-                restTemplate.exchange(
-                        "https://api.github.com/user/emails",
-                        HttpMethod.GET,
-                        entity,
-                        List.class
-                );
+        ResponseEntity<List> response;
+        try {
+            response = restTemplate.exchange(
+                    "https://api.github.com/user/emails",
+                    HttpMethod.GET,
+                    entity,
+                    List.class
+            );
+        } catch (RestClientException e) {
+            // surface as an OAuth2 failure with a readable reason, not a bare 500
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error("github_email_error"),
+                    "Could not read GitHub emails (is the user:email scope granted?): "
+                            + e.getMessage(), e);
+        }
 
         List<Map<String, Object>> emails =
                 response.getBody();

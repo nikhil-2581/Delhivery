@@ -42,6 +42,7 @@ class SecurityConfigTest {
     @MockBean JwtService jwtService;
     @MockBean OAuth2UserService oAuth2UserService;
     @MockBean OAuth2SuccessHandler oAuth2SuccessHandler;
+    @MockBean com.cryptic.service.OAuth2FailureHandler oAuth2FailureHandler;
 
     private static final String LOGIN_BODY =
             "{\"email\":\"alice@example.com\",\"password\":\"pw\"}";

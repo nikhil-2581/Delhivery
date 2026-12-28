@@ -35,6 +35,7 @@ class ProfileCompletionControllerTest {
     @MockBean UserRepository userRepository;
     @MockBean OAuth2UserService oAuth2UserService;
     @MockBean OAuth2SuccessHandler oAuth2SuccessHandler;
+    @MockBean com.cryptic.service.OAuth2FailureHandler oAuth2FailureHandler;
 
     private ResultActions complete(String profileToken, String name, String phone) throws Exception {
         String body = String.format(
