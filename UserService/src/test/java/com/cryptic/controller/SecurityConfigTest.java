@@ -72,11 +72,12 @@ class SecurityConfigTest {
     void completeProfile_isReachableWithoutJwt() throws Exception {
         User done = new User("Alice", "alice@example.com", "9000000001", "hash", Role.CUSTOMER);
         when(userRepository.findByEmail("alice@example.com")).thenReturn(Optional.of(done));
+        when(jwtService.extractProfileEmail("pt")).thenReturn(Optional.of("alice@example.com"));
 
         // 400 "already complete" proves the request reached the controller (no 401/302)
         mockMvc.perform(post("/auth/oauth2/complete-profile")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"alice@example.com\",\"name\":\"A\",\"phone\":\"1\"}"))
+                        .content("{\"profileToken\":\"pt\",\"name\":\"A\",\"phone\":\"1\"}"))
                 .andExpect(status().isBadRequest());
     }
 

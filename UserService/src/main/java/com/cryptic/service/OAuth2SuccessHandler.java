@@ -36,14 +36,6 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
         User user = principal.getUser();
 
-        System.out.println(
-                ">>> OAuth2SuccessHandler invoked for: "
-                        + user.getEmail()
-                        + ", provider=" + user.getProvider()
-                        + ", profileComplete="
-                        + user.isProfileComplete()
-        );
-
         response.setContentType("application/json");
 
         if (!user.isProfileComplete()) {
@@ -56,6 +48,8 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                             "status", "PROFILE_INCOMPLETE",
                             "email", user.getEmail(),
                             "provider", user.getProvider(),
+                            "profileToken",
+                            jwtService.generateProfileToken(user.getEmail()),
                             "message",
                             "Please complete your profile to continue"
                     )

@@ -33,6 +33,41 @@ public class JwtService {
                 .compact();
     }
 
+    private static final String PURPOSE = "purpose";
+    private static final String PROFILE_COMPLETION = "PROFILE_COMPLETION";
+    private static final long PROFILE_TOKEN_TTL_MS = 10 * 60 * 1000;
+
+    /**
+     * Short-lived token proving "this browser just authenticated with Google/GitHub as
+     * this email". It carries no role, so it can never be used as an access token.
+     */
+    public String generateProfileToken(String email) {
+        return generateProfileToken(email, PROFILE_TOKEN_TTL_MS);
+    }
+
+    String generateProfileToken(String email, long ttlMs) {
+        return Jwts.builder()
+                .subject(email)
+                .claim(PURPOSE, PROFILE_COMPLETION)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + ttlMs))
+                .signWith(key)
+                .compact();
+    }
+
+    /** Email from a valid, unexpired profile-completion token, or empty. */
+    public java.util.Optional<String> extractProfileEmail(String token) {
+        try {
+            Claims c = extractClaims(token);
+            if (PROFILE_COMPLETION.equals(c.get(PURPOSE, String.class))) {
+                return java.util.Optional.ofNullable(c.getSubject());
+            }
+            return java.util.Optional.empty();
+        } catch (JwtException | IllegalArgumentException e) {
+            return java.util.Optional.empty();
+        }
+    }
+
     public Claims extractClaims(String token) {
         return Jwts.parser()
                 .verifyWith(key)
@@ -51,8 +86,9 @@ public class JwtService {
 
     public boolean isValid(String token) {
         try {
-            extractClaims(token);
-            return true;
+            Claims c = extractClaims(token);
+            // access tokens carry a role; profile-completion tokens must not pass here
+            return c.get("role", String.class) != null && c.get(PURPOSE) == null;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }

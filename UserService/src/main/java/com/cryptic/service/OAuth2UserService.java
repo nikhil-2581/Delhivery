@@ -47,7 +47,7 @@ public class OAuth2UserService
         return new OAuth2UserPrincipal(user, oAuth2User.getAttributes());
     }
 
-    private String extractEmail(
+    String extractEmail(
             OAuth2User user,
             OAuth2UserRequest request,
             String provider) {
@@ -56,7 +56,13 @@ public class OAuth2UserService
             return extractGithubEmail(request);
         }
 
-        // Google
+        // Google: only trust the email if Google says it is verified, because we
+        // link OAuth2 logins to existing accounts by email.
+        if (!Boolean.TRUE.equals(user.getAttribute("email_verified"))) {
+            throw new OAuth2AuthenticationException(
+                    "Google email address is not verified"
+            );
+        }
         String email = user.getAttribute("email");
 
         if (email == null) {
