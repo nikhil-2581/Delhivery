@@ -78,9 +78,10 @@ class ProfileCompletionControllerTest {
     }
 
     @Test
-    void accessTokenUsedAsProfileToken_returns401() throws Exception {
+    void accessTokenUsedAsProfileToken_returns401_withHelpfulMessage() throws Exception {
         complete(jwtService.generateToken("alice@example.com", "CUSTOMER"), "Alice", "9000000001")
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("access token")));
     }
 
     @Test
