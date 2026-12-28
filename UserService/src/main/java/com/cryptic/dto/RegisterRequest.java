@@ -4,6 +4,5 @@ public record RegisterRequest(
         String name,
         String email,
         String phone,
-        String password,
-        String role       // "CUSTOMER", "DRIVER", "ADMIN"
+        String password
 ) {}

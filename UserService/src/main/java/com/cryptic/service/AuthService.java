@@ -32,7 +32,9 @@ public class AuthService {
             throw new IllegalArgumentException("Email already registered: " + req.email());
         }
 
-        Role role = parseRole(req.role());
+        // Self-registration always yields CUSTOMER. DRIVER/ADMIN must never be
+        // client-selectable, otherwise anyone could register as ADMIN.
+        Role role = Role.CUSTOMER;
         User user = new User(
                 req.name(), req.email(), req.phone(),
                 passwordEncoder.encode(req.password()),
@@ -55,13 +57,4 @@ public class AuthService {
         String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
         return new AuthResponse(token, user.getEmail(), user.getRole().name());
     }
-
-    private Role parseRole(String role) {
-        try {
-            return role == null ? Role.CUSTOMER : Role.valueOf(role.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Invalid role: " + role);
-        }
-    }
 }
-
