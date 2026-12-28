@@ -1,5 +1,6 @@
 package com.cryptic.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -83,6 +84,7 @@ public class User {
     public String getEmail()           { return email; }
     public String getName()            { return name; }
     public String getPhone()           { return phone; }
+    @JsonIgnore   // never serialize credentials into API responses
     public String getPasswordHash()    { return passwordHash; }
     public Role getRole()              { return role; }
     public String getProvider()        { return provider; }
