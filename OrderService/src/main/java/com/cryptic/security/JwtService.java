@@ -51,8 +51,7 @@ public class JwtService {
 
     public boolean isValid(String token) {
         try {
-            extractClaims(token);
-            return true;
+            return extractClaims(token).get("role", String.class) != null;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
