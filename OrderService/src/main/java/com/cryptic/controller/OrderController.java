@@ -4,6 +4,8 @@ import com.cryptic.dto.PlaceOrderRequest;
 import com.cryptic.model.*;
 import com.cryptic.service.OrderService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -27,7 +29,10 @@ public class OrderController {
         }
     }
 
+    // Drivers may read any order until orders are assigned to a driver.
     @GetMapping("/{id}")
+    @PostAuthorize("returnObject.body == null or hasAnyRole('DRIVER', 'ADMIN') "
+            + "or returnObject.body.userId == principal.id()")
     public ResponseEntity<Order> getOrder(@PathVariable Long id) {
         return orderService.findById(id)
                 .map(ResponseEntity::ok)
@@ -35,6 +40,7 @@ public class OrderController {
     }
 
     @GetMapping("/user/{userId}")
+    @PreAuthorize("hasRole('ADMIN') or #userId == principal.id()")
     public ResponseEntity<List<Order>> getOrdersByUser(@PathVariable Long userId) {
         return ResponseEntity.ok(orderService.findByUser(userId));
     }

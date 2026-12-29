@@ -35,50 +35,61 @@ class UserClientTest {
     }
 
     @Test
-    void getUser_forwardsCallersBearerToken() {
+    void getMe_forwardsCallersBearerToken() {
         MockHttpServletRequest req = new MockHttpServletRequest();
         req.addHeader("Authorization", "Bearer abc.def.ghi");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(req));
 
-        server.expect(requestTo("http://user-service/users/1"))
+        server.expect(requestTo("http://user-service/users/me"))
                 .andExpect(header("Authorization", "Bearer abc.def.ghi"))
                 .andRespond(withSuccess(USER_JSON, MediaType.APPLICATION_JSON));
 
-        assertEquals("Alice", client.getUser(1L).orElseThrow().getName());
+        assertEquals("Alice", client.getMe().orElseThrow().getName());
         server.verify();
     }
 
     @Test
-    void getUser_withoutRequestContext_sendsNoAuthorizationHeader() {
-        server.expect(requestTo("http://user-service/users/1"))
+    void getMe_withoutRequestContext_sendsNoAuthorizationHeader() {
+        server.expect(requestTo("http://user-service/users/me"))
                 .andExpect(headerDoesNotExist("Authorization"))
                 .andRespond(withSuccess(USER_JSON, MediaType.APPLICATION_JSON));
 
-        assertTrue(client.getUser(1L).isPresent());
+        assertTrue(client.getMe().isPresent());
         server.verify();
     }
 
     @Test
-    void getUser_whenUserServiceRejects_returnsEmpty() {
-        server.expect(requestTo("http://user-service/users/1"))
+    void getMe_whenUserServiceRejects_returnsEmpty() {
+        server.expect(requestTo("http://user-service/users/me"))
                 .andRespond(withUnauthorizedRequest());
 
-        assertTrue(client.getUser(1L).isEmpty());
+        assertTrue(client.getMe().isEmpty());
     }
 
     @Test
-    void getDefaultAddress_forwardsToken() {
+    void getMyDefaultAddress_forwardsToken() {
         MockHttpServletRequest req = new MockHttpServletRequest();
         req.addHeader("Authorization", "Bearer t");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(req));
 
-        server.expect(requestTo("http://user-service/users/1/addresses/default"))
+        server.expect(requestTo("http://user-service/users/me/addresses/default"))
                 .andExpect(header("Authorization", "Bearer t"))
                 .andRespond(withSuccess(
                         "{\"id\":1,\"label\":\"Home\",\"line1\":\"12 MG Road\",\"city\":\"Bengaluru\",\"pincode\":\"560001\",\"isDefault\":true}",
                         MediaType.APPLICATION_JSON));
 
-        assertTrue(client.getDefaultAddress(1L).isPresent());
+        assertTrue(client.getMyDefaultAddress().isPresent());
+        server.verify();
+    }
+
+    @Test
+    void getContact_callsTheNarrowEndpoint() {
+        server.expect(requestTo("http://user-service/users/1/contact"))
+                .andRespond(withSuccess(
+                        "{\"id\":1,\"name\":\"Alice\",\"email\":\"alice@example.com\"}",
+                        MediaType.APPLICATION_JSON));
+
+        assertEquals("alice@example.com", client.getContact(1L).orElseThrow().email());
         server.verify();
     }
 }

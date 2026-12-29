@@ -5,6 +5,7 @@ import com.cryptic.model.Order;
 import com.cryptic.model.OrderItem;
 import com.cryptic.model.OrderStatus;
 import com.cryptic.model.PricingSummary;
+import com.cryptic.security.AuthenticatedUser;
 import com.cryptic.security.JwtService;
 import com.cryptic.service.OrderService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,8 +15,11 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -24,6 +28,7 @@ import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -54,7 +59,6 @@ public class OrderControllerTest {
 
         String body = """
             {
-              "userId": 1,
               "items": [{"name": "Butter Chicken", "quantity": 2, "unitPrice": 180.0}],
               "couponCode": null
             }
@@ -70,27 +74,26 @@ public class OrderControllerTest {
 
     @Test
     @WithMockUser(roles = "CUSTOMER")
-    void placeOrder_invalidUser_returns400() throws Exception {
+    void placeOrder_profileUnavailable_returns400() throws Exception {
         when(orderService.place(any()))
-                .thenThrow(new IllegalArgumentException("User not found: 99"));
+                .thenThrow(new IllegalArgumentException("Could not load your user profile"));
 
         String body = """
-            {"userId": 99, "items": [{"name": "X", "quantity": 1, "unitPrice": 100.0}]}
+            {"items": [{"name": "X", "quantity": 1, "unitPrice": 100.0}]}
             """;
 
         mockMvc.perform(post("/orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("User not found: 99"));
+                .andExpect(jsonPath("$.error").value("Could not load your user profile"));
     }
 
     @Test
-    @WithMockUser(roles = "CUSTOMER")
     void getOrder_exists_returns200() throws Exception {
         when(orderService.findById(1L)).thenReturn(Optional.of(sampleOrder(OrderStatus.CONFIRMED)));
 
-        mockMvc.perform(get("/orders/1"))
+        mockMvc.perform(get("/orders/1").with(caller(1L, "CUSTOMER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
     }
@@ -133,7 +136,7 @@ public class OrderControllerTest {
     // ---- authorization rules (Edition 4) ----
 
     private static final String PLACE_BODY =
-            "{\"userId\": 1, \"items\": [{\"name\": \"X\", \"quantity\": 1, \"unitPrice\": 100.0}]}";
+            "{\"items\": [{\"name\": \"X\", \"quantity\": 1, \"unitPrice\": 100.0}]}";
 
     @Test
     void placeOrder_withoutToken_isRejected() throws Exception {
@@ -167,5 +170,32 @@ public class OrderControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\": \"CONFIRMED\"}"))
                 .andExpect(status().isOk());
+    }
+
+    // ---- ownership rules: sampleOrder belongs to user 1 ----
+
+    private static RequestPostProcessor caller(long id, String role) {
+        return authentication(new UsernamePasswordAuthenticationToken(
+                new AuthenticatedUser(id, "caller@example.com", role), null,
+                List.of(new SimpleGrantedAuthority("ROLE_" + role))));
+    }
+
+    @Test
+    void getOrder_isForOwnerDriverAndAdmin() throws Exception {
+        when(orderService.findById(1L)).thenReturn(Optional.of(sampleOrder(OrderStatus.PLACED)));
+
+        mockMvc.perform(get("/orders/1").with(caller(2L, "CUSTOMER"))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/orders/1").with(caller(50L, "DRIVER"))).andExpect(status().isOk());
+        mockMvc.perform(get("/orders/1").with(caller(99L, "ADMIN"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void getOrdersByUser_isForSelfAndAdmin() throws Exception {
+        when(orderService.findByUser(1L)).thenReturn(List.of(sampleOrder(OrderStatus.PLACED)));
+
+        mockMvc.perform(get("/orders/user/1").with(caller(1L, "CUSTOMER"))).andExpect(status().isOk());
+        mockMvc.perform(get("/orders/user/1").with(caller(99L, "ADMIN"))).andExpect(status().isOk());
+        mockMvc.perform(get("/orders/user/1").with(caller(2L, "CUSTOMER"))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/orders/user/1").with(caller(50L, "DRIVER"))).andExpect(status().isForbidden());
     }
 }

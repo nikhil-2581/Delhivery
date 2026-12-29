@@ -1,6 +1,7 @@
 package com.cryptic.client;
 
 import com.cryptic.model.Address;
+import com.cryptic.model.UserContact;
 import com.cryptic.model.UserProfile;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -11,7 +12,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 
-import java.util.Map;
 import java.util.Optional;
 
 @Component
@@ -41,25 +41,25 @@ public class UserClient {
         return new HttpEntity<>(headers);
     }
 
-    public boolean userExists(Long userId) {
-        return getUser(userId).isPresent();
+    /** The caller's own profile. UserService derives the user from the relayed token. */
+    public Optional<UserProfile> getMe() {
+        return get("/users/me", UserProfile.class);
     }
 
-    public Optional<UserProfile> getUser(Long userId) {
-        try {
-            return Optional.ofNullable(restTemplate.exchange(
-                    userServiceUrl + "/users/{id}", HttpMethod.GET, withCallerToken(),
-                    UserProfile.class, Map.of("id", userId)).getBody());
-        } catch (Exception e) {
-            return Optional.empty();
-        }
+    public Optional<Address> getMyDefaultAddress() {
+        return get("/users/me/addresses/default", Address.class);
     }
 
-    public Optional<Address> getDefaultAddress(Long userId) {
+    /** Another user's name and email. UserService allows this for DRIVER and ADMIN only. */
+    public Optional<UserContact> getContact(Long userId) {
+        return get("/users/{id}/contact", UserContact.class, userId);
+    }
+
+    private <T> Optional<T> get(String path, Class<T> type, Object... uriVariables) {
         try {
             return Optional.ofNullable(restTemplate.exchange(
-                    userServiceUrl + "/users/{id}/addresses/default", HttpMethod.GET,
-                    withCallerToken(), Address.class, Map.of("id", userId)).getBody());
+                    userServiceUrl + path, HttpMethod.GET, withCallerToken(),
+                    type, uriVariables).getBody());
         } catch (Exception e) {
             return Optional.empty();
         }

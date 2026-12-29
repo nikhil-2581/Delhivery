@@ -33,7 +33,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Place order — customers only
                         .requestMatchers(HttpMethod.POST, "/orders").hasRole("CUSTOMER")
-                        // View own orders — any authenticated user
+                        // Reads need a login here; ownership is checked in OrderController
                         .requestMatchers(HttpMethod.GET, "/orders/**").authenticated()
                         // Status updates — drivers and admins only
                         .requestMatchers(HttpMethod.PATCH, "/orders/*/status")

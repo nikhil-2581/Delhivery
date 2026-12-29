@@ -60,18 +60,18 @@ public class OrderServiceTest {
 
     @Test
     void place_validRequest_createsOrderWithPricing() {
-        when(userClient.getUser(1L)).thenReturn(Optional.of(alice));
-        when(userClient.getDefaultAddress(1L)).thenReturn(Optional.of(defaultAddress));
+        when(userClient.getMe()).thenReturn(Optional.of(alice));
+        when(userClient.getMyDefaultAddress()).thenReturn(Optional.of(defaultAddress));
         when(orderRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
         PlaceOrderRequest req = new PlaceOrderRequest(
-                1L,
                 List.of(new OrderItemRequest("Butter Chicken", 2, new BigDecimal("180.00"))),
                 null
         );
 
         Order result = orderService.place(req);
 
+        assertThat(result.getUserId()).isEqualTo(1L);
         assertThat(result.getStatus()).isEqualTo(OrderStatus.PLACED);
         assertThat(result.getSubtotal()).isEqualTo(new BigDecimal("360.00"));
         assertThat(result.getDeliveryAddress()).contains("Bengaluru");
@@ -80,25 +80,25 @@ public class OrderServiceTest {
 
     @Test
     void place_unknownUser_throwsException() {
-        when(userClient.getUser(99L)).thenReturn(Optional.empty());
+        when(userClient.getMe()).thenReturn(Optional.empty());
 
         PlaceOrderRequest req = new PlaceOrderRequest(
-                99L, List.of(new OrderItemRequest("Item", 1, new BigDecimal("100.00"))), null);
+                List.of(new OrderItemRequest("Item", 1, new BigDecimal("100.00"))), null);
 
         assertThatThrownBy(() -> orderService.place(req))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("User not found");
+                .hasMessageContaining("Could not load your user profile");
 
         verifyNoInteractions(notificationClient);
     }
 
     @Test
     void place_noDefaultAddress_throwsException() {
-        when(userClient.getUser(1L)).thenReturn(Optional.of(alice));
-        when(userClient.getDefaultAddress(1L)).thenReturn(Optional.empty());
+        when(userClient.getMe()).thenReturn(Optional.of(alice));
+        when(userClient.getMyDefaultAddress()).thenReturn(Optional.empty());
 
         PlaceOrderRequest req = new PlaceOrderRequest(
-                1L, List.of(new OrderItemRequest("Item", 1, new BigDecimal("100.00"))), null);
+                List.of(new OrderItemRequest("Item", 1, new BigDecimal("100.00"))), null);
 
         assertThatThrownBy(() -> orderService.place(req))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -116,7 +116,8 @@ public class OrderServiceTest {
 
         when(orderRepository.findById(1L)).thenReturn(Optional.of(existing));
         when(orderRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-        when(userClient.getUser(1L)).thenReturn(Optional.of(alice));
+        when(userClient.getContact(1L)).thenReturn(Optional.of(
+                new UserContact(1L, "Alice", "alice@example.com")));
 
         Order confirmed = orderService.updateStatus(1L, OrderStatus.CONFIRMED);
 

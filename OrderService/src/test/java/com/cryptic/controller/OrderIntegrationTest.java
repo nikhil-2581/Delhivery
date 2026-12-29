@@ -5,6 +5,7 @@ import com.cryptic.client.UserClient;
 import com.cryptic.model.Address;
 import com.cryptic.model.FoodPreferences;
 import com.cryptic.model.Order;
+import com.cryptic.model.UserContact;
 import com.cryptic.model.UserProfile;
 import com.cryptic.security.JwtService;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.Optional;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -39,19 +41,21 @@ public class OrderIntegrationTest {
         UserClient userClient() {
             return new UserClient(null, null) {
                 @Override
-                public Optional<UserProfile> getUser(Long id) {
-                    if (id == 1L) return Optional.of(new UserProfile(
+                public Optional<UserProfile> getMe() {
+                    return Optional.of(new UserProfile(
                             1L, "Alice", "alice@example.com", "9000000001",
-                            List.of(), new FoodPreferences(false, List.of(), List.of())
-                    ));
-                    return Optional.empty();
+                            List.of(), new FoodPreferences(false, List.of(), List.of())));
                 }
 
                 @Override
-                public Optional<Address> getDefaultAddress(Long id) {
-                    if (id == 1L) return Optional.of(
+                public Optional<Address> getMyDefaultAddress() {
+                    return Optional.of(
                             new Address(1L, "Home", "12 MG Road", "Bengaluru", "560001", true));
-                    return Optional.empty();
+                }
+
+                @Override
+                public Optional<UserContact> getContact(Long id) {
+                    return Optional.of(new UserContact(id, "Alice", "alice@example.com"));
                 }
             };
         }
@@ -69,7 +73,6 @@ public class OrderIntegrationTest {
     void fullOrderLifecycle_placeThenConfirmThenDeliver() throws Exception {
         String placeBody = """
             {
-              "userId": 1,
               "items": [{"name": "Masala Dosa", "quantity": 2, "unitPrice": 120.0}],
               "couponCode": "FIRST10"
             }
@@ -121,5 +124,26 @@ public class OrderIntegrationTest {
                         .content("{\"status\": \"DELIVERED\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DELIVERED"));
+    }
+
+    @Test
+    void userIdInBody_isIgnored_andOnlyTheOwnerCanReadTheOrder() throws Exception {
+        String alice = "Bearer " + jwtService.generateToken(1L, "alice@example.com", "CUSTOMER");
+        String bob   = "Bearer " + jwtService.generateToken(2L, "bob@example.com", "CUSTOMER");
+
+        String response = mockMvc.perform(post("/orders")
+                        .header("Authorization", alice)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\": 2, \"items\": "
+                                + "[{\"name\": \"Dosa\", \"quantity\": 1, \"unitPrice\": 120.0}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(1))
+                .andReturn().getResponse().getContentAsString();
+        Integer orderId = com.jayway.jsonpath.JsonPath.read(response, "$.id");
+
+        mockMvc.perform(get("/orders/" + orderId).header("Authorization", alice))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/orders/" + orderId).header("Authorization", bob))
+                .andExpect(status().isForbidden());
     }
 }

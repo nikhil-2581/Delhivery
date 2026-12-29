@@ -39,18 +39,19 @@ public class OrderService {
 
     @Transactional
     public Order place(PlaceOrderRequest req) {
-        UserProfile user = userClient.getUser(req.userId())
+        // the order's owner comes from the caller's token, never from the request body
+        UserProfile user = userClient.getMe()
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "User not found: " + req.userId()));
+                        "Could not load your user profile"));
 
-        Address delivery = userClient.getDefaultAddress(req.userId())
+        Address delivery = userClient.getMyDefaultAddress()
                 .orElseThrow(() -> new IllegalArgumentException(
-                        "No default address for user: " + req.userId()));
+                        "No default address for user: " + user.getId()));
 
         PricingSummary pricing = pricingService.calculate(req.items(), req.couponCode());
 
         Order order = new Order(
-                req.userId(),
+                user.getId(),
                 OrderStatus.PLACED,
                 delivery.getLine1() + ", " + delivery.getCity(),
                 pricing.subtotal(), pricing.deliveryFee(),
@@ -75,8 +76,8 @@ public class OrderService {
         order.updateStatus(newStatus);
 
         Order saved = orderRepository.save(order);
-        userClient.getUser(order.getUserId())
-                .ifPresent(u -> notificationClient.notifyStatusChange(u.getEmail(), saved));
+        userClient.getContact(order.getUserId())
+                .ifPresent(u -> notificationClient.notifyStatusChange(u.email(), saved));
         return saved;
     }
 
