@@ -1,5 +1,6 @@
 package com.cryptic.config;
 
+import jakarta.servlet.DispatcherType;
 import com.cryptic.security.JwtAuthFilter;
 import com.cryptic.service.OAuth2FailureHandler;
 import com.cryptic.service.OAuth2SuccessHandler;
@@ -73,6 +74,9 @@ public class SecurityConfig {
                 .exceptionHandling(e -> e.authenticationEntryPoint(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
+                        // a 403 is re-dispatched to /error without the JWT; securing that
+                        // dispatch would turn every 403 into a 401
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/auth/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter,

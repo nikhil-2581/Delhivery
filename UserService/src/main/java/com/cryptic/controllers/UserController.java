@@ -1,9 +1,13 @@
 package com.cryptic.controllers;
 
+import com.cryptic.dto.UserContact;
 import com.cryptic.model.Address;
 import com.cryptic.model.User;
+import com.cryptic.security.AuthenticatedUser;
 import com.cryptic.service.UserService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,6 +23,27 @@ public class UserController {
 
     public UserController(UserService userService) {
         this.userService = userService;
+    }
+
+    // "me" endpoints take the id from the verified token, so there is no id to tamper with
+    @GetMapping("/me")
+    public ResponseEntity<User> getMe(@AuthenticationPrincipal AuthenticatedUser caller) {
+        return getUser(caller.id());
+    }
+
+    @GetMapping("/me/addresses/default")
+    public ResponseEntity<Address> getMyDefaultAddress(
+            @AuthenticationPrincipal AuthenticatedUser caller) {
+        return getDefaultAddress(caller.id());
+    }
+
+    @GetMapping("/{id}/contact")
+    @PreAuthorize("hasAnyRole('DRIVER', 'ADMIN')")
+    public ResponseEntity<UserContact> getContact(@PathVariable Long id) {
+        return userService.findById(id)
+                .map(UserContact::of)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{id}")
