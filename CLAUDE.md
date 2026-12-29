@@ -44,8 +44,8 @@ Rule: do not start the next edition until the current one is stable and its test
 
 - DECISION (2026-12-28): Flyway is paused until the very last edition (and only if needed). Services run with `spring.flyway.enabled=false` and `ddl-auto=update`. The V1-V5 files are stale and ignored; do not edit them. Known consequence: on a brand-new database UserService fails with `type "user_role" does not exist` (the entity uses a Postgres named enum that only the old V4 migration created). Fix before Edition 6 (fresh containers): map `role` as a plain `@Enumerated(STRING)` varchar and convert the local column once.
 - BLOCKERS before starting Edition 6 (do not skip):
-  1. `POST /orders` trusts `userId` in the body, so any CUSTOMER can order for any user. Derive the user from the JWT (add `GET /users/me` in UserService, relay token as now) and drop `userId` from the request.
-  2. `GET /users/{id}` returns any user's profile to any logged-in user. Restrict to self or ADMIN, and give OrderService a narrow path it needs (for example `/users/me` plus an ADMIN/DRIVER-only lookup).
+  1. DONE (2026-12-29): ownership. Access tokens carry a signed `uid` claim (required by both services). `POST /orders` takes no `userId`; the owner comes from `GET /users/me`. `/users/{id}` and its addresses are self or ADMIN; `GET /users/{id}/contact` is DRIVER/ADMIN; `GET /orders/{id}` is owner, DRIVER or ADMIN; `GET /orders/user/{userId}` is self or ADMIN.
+  2. No endpoint creates an address, so newly registered users cannot place orders (a default address is required). `UserService.addAddress` exists but is not exposed.
   3. Git history: 9 local commits still contain literal OAuth client ids/secrets (origin/main has none). Scrub them before any push; never push local main as is.
 - Secrets live in environment variables (`.env`, gitignored; template in `.env.example`): `JWT_SECRET`, `DB_PASSWORD`, `MONGO_PASSWORD`, Google and GitHub client ids/secrets. IntelliJ run configurations must load `.env`. Never commit real values.
 

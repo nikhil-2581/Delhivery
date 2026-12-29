@@ -19,6 +19,8 @@ import java.util.List;
 @RequestMapping("/users")
 public class UserController {
 
+    private static final String SELF_OR_ADMIN = "hasRole('ADMIN') or #id == principal.id()";
+
     private final UserService userService;
 
     public UserController(UserService userService) {
@@ -47,6 +49,7 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize(SELF_OR_ADMIN)
     public ResponseEntity<User> getUser(@PathVariable Long id) {
         return userService.findById(id)
                 .map(ResponseEntity::ok)
@@ -54,6 +57,7 @@ public class UserController {
     }
 
     @GetMapping("/{id}/addresses")
+    @PreAuthorize(SELF_OR_ADMIN)
     public ResponseEntity<List<Address>> getAddresses(@PathVariable Long id) {
         List<Address> addresses = userService.getAddresses(id);
         if (addresses.isEmpty()) return ResponseEntity.notFound().build();
@@ -61,6 +65,7 @@ public class UserController {
     }
 
     @GetMapping("/{id}/addresses/default")
+    @PreAuthorize(SELF_OR_ADMIN)
     public ResponseEntity<Address> getDefaultAddress(@PathVariable Long id) {
         return userService.getDefaultAddress(id)
                 .map(ResponseEntity::ok)

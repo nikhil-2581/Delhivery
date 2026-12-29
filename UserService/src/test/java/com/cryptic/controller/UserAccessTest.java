@@ -87,4 +87,14 @@ class UserAccessTest {
         }
         getAs(BOB, "CUSTOMER", "/users/1/contact").andExpect(status().isForbidden());
     }
+
+    @Test
+    void userDataById_isForSelfAndAdminOnly() throws Exception {
+        for (String path : List.of("/users/1", "/users/1/addresses", "/users/1/addresses/default")) {
+            getAs(ALICE, "CUSTOMER", path).andExpect(status().isOk());
+            getAs(99L, "ADMIN", path).andExpect(status().isOk());
+            getAs(BOB, "CUSTOMER", path).andExpect(status().isForbidden());
+            getAs(50L, "DRIVER", path).andExpect(status().isForbidden());
+        }
+    }
 }
