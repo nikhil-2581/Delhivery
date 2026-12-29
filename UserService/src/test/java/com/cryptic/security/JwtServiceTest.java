@@ -19,10 +19,17 @@ class JwtServiceTest {
 
     @Test
     void accessToken_isValid_andCarriesEmailAndRole() {
-        String t = jwt.generateToken("a@x.test", "CUSTOMER");
+        String t = jwt.generateToken(7L, "a@x.test", "CUSTOMER");
         assertTrue(jwt.isValid(t));
         assertEquals("a@x.test", jwt.extractEmail(t));
         assertEquals("CUSTOMER", jwt.extractRole(t));
+        assertEquals(7L, jwt.extractUserId(t));
+    }
+
+    @Test
+    void accessTokenWithoutUserId_isRejected() {
+        // tokens issued before the uid claim existed
+        assertFalse(jwt.isValid(jwt.generateToken(null, "a@x.test", "CUSTOMER")));
     }
 
     @Test
@@ -39,7 +46,7 @@ class JwtServiceTest {
 
     @Test
     void accessToken_isNotAValidProfileToken() {
-        String t = jwt.generateToken("a@x.test", "CUSTOMER");
+        String t = jwt.generateToken(7L, "a@x.test", "CUSTOMER");
         assertTrue(jwt.extractProfileEmail(t).isEmpty());
     }
 

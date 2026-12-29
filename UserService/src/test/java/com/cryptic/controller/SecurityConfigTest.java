@@ -91,6 +91,7 @@ class SecurityConfigTest {
     @Test
     void protectedEndpoint_withValidToken_returns200() throws Exception {
         when(jwtService.isValid("good")).thenReturn(true);
+        when(jwtService.extractUserId("good")).thenReturn(1L);
         when(jwtService.extractEmail("good")).thenReturn("alice@example.com");
         when(jwtService.extractRole("good")).thenReturn("CUSTOMER");
         when(userService.findById(1L)).thenReturn(Optional.of(

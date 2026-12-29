@@ -75,8 +75,8 @@ public class OrderIntegrationTest {
             }
             """;
 
-        String customer = "Bearer " + jwtService.generateToken("alice@example.com", "CUSTOMER");
-        String driver   = "Bearer " + jwtService.generateToken("driver@example.com", "DRIVER");
+        String customer = "Bearer " + jwtService.generateToken(1L, "alice@example.com", "CUSTOMER");
+        String driver   = "Bearer " + jwtService.generateToken(50L, "driver@example.com", "DRIVER");
 
         String response = mockMvc.perform(post("/orders")
                         .header("Authorization", customer)

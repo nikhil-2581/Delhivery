@@ -59,7 +59,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         }
 
         String token = jwtService.generateToken(
-                user.getEmail(),
+                user.getId(), user.getEmail(),
                 user.getRole().name()
         );
 

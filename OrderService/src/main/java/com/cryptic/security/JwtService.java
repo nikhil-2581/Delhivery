@@ -14,6 +14,8 @@ import java.util.Date;
 @Component
 public class JwtService {
 
+    private static final String USER_ID = "uid";
+
     private final SecretKey key;
     private final long expirationMs;
 
@@ -23,9 +25,10 @@ public class JwtService {
         this.expirationMs = props.getExpirationMs();
     }
 
-    public String generateToken(String email, String role) {
+    public String generateToken(Long userId, String email, String role) {
         return Jwts.builder()
                 .subject(email)
+                .claim(USER_ID, userId)
                 .claim("role", role)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expirationMs))
@@ -41,6 +44,16 @@ public class JwtService {
                 .getPayload();
     }
 
+    public Long extractUserId(String token) {
+        return userId(extractClaims(token));
+    }
+
+    // JSON numbers may be parsed as Integer or Long, so read through Number
+    private static Long userId(Claims claims) {
+        Number id = claims.get(USER_ID, Number.class);
+        return id == null ? null : id.longValue();
+    }
+
     public String extractEmail(String token) {
         return extractClaims(token).getSubject();
     }
@@ -51,7 +64,8 @@ public class JwtService {
 
     public boolean isValid(String token) {
         try {
-            return extractClaims(token).get("role", String.class) != null;
+            Claims c = extractClaims(token);
+            return c.get("role", String.class) != null && userId(c) != null;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }

@@ -1,5 +1,6 @@
 package com.cryptic.service;
 
+import org.springframework.test.util.ReflectionTestUtils;
 import com.cryptic.dto.AuthResponse;
 import com.cryptic.dto.LoginRequest;
 import com.cryptic.dto.RegisterRequest;
@@ -33,7 +34,12 @@ class AuthServiceTest {
     void register_alwaysCreatesCustomer_andHashesPassword() {
         when(userRepository.findByEmail("a@x.test")).thenReturn(Optional.empty());
         when(passwordEncoder.encode("pw")).thenReturn("HASH");
-        when(jwtService.generateToken("a@x.test", "CUSTOMER")).thenReturn("tok");
+        // the database assigns the id on save; the token must carry it
+        when(userRepository.save(any())).thenAnswer(i -> {
+            ReflectionTestUtils.setField((Object) i.getArgument(0), "id", 7L);
+            return i.getArgument(0);
+        });
+        when(jwtService.generateToken(7L, "a@x.test", "CUSTOMER")).thenReturn("tok");
 
         AuthResponse res = authService.register(
                 new RegisterRequest("A", "a@x.test", "9000000001", "pw"));
@@ -43,6 +49,7 @@ class AuthServiceTest {
         assertEquals(Role.CUSTOMER, saved.getValue().getRole());
         assertEquals("HASH", saved.getValue().getPasswordHash());
         assertEquals("CUSTOMER", res.role());
+        assertEquals("tok", res.token());
     }
 
     @Test

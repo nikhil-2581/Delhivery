@@ -51,12 +51,14 @@ class OAuth2SuccessHandlerTest {
     void completeUser_gets200_withAccessToken() throws Exception {
         User u = new User("G", "g@x.test", "google", "1");
         u.completeProfile("Gee", "9000000001");
+        org.springframework.test.util.ReflectionTestUtils.setField(u, "id", 7L);
 
         MockHttpServletResponse res = run(u);
 
         assertEquals(200, res.getStatus());
         JsonNode body = mapper.readTree(res.getContentAsString());
         assertTrue(jwt.isValid(body.get("token").asText()));
+        assertEquals(7L, jwt.extractUserId(body.get("token").asText()));
         assertEquals("CUSTOMER", body.get("role").asText());
     }
 }

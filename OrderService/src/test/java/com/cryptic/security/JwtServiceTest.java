@@ -23,7 +23,15 @@ class JwtServiceTest {
     @Test
     void tokenWithRole_isValid() {
         JwtService s = service();
-        assertTrue(s.isValid(s.generateToken("a@x.test", "CUSTOMER")));
+        String t = s.generateToken(7L, "a@x.test", "CUSTOMER");
+        assertTrue(s.isValid(t));
+        assertEquals(7L, s.extractUserId(t));
+    }
+
+    @Test
+    void tokenWithoutUserId_isRejected() {
+        JwtService s = service();
+        assertFalse(s.isValid(s.generateToken(null, "a@x.test", "CUSTOMER")));
     }
 
     @Test

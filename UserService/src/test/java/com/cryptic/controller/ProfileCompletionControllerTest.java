@@ -54,12 +54,16 @@ class ProfileCompletionControllerTest {
     @Test
     void validProfileToken_completesProfile_andReturnsAccessToken() throws Exception {
         User u = incompleteGoogleUser();
+        org.springframework.test.util.ReflectionTestUtils.setField(u, "id", 7L);
         when(userRepository.findByEmail("alice@example.com")).thenReturn(Optional.of(u));
 
-        complete(jwtService.generateProfileToken("alice@example.com"), "Alice", "9000000001")
+        String body = complete(jwtService.generateProfileToken("alice@example.com"), "Alice", "9000000001")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").isNotEmpty())
-                .andExpect(jsonPath("$.role").value("CUSTOMER"));
+                .andExpect(jsonPath("$.role").value("CUSTOMER"))
+                .andReturn().getResponse().getContentAsString();
+        String token = com.jayway.jsonpath.JsonPath.read(body, "$.token");
+        org.junit.jupiter.api.Assertions.assertTrue(jwtService.isValid(token));
+        org.junit.jupiter.api.Assertions.assertEquals(7L, jwtService.extractUserId(token));
 
         verify(userRepository).save(u);
         org.junit.jupiter.api.Assertions.assertTrue(u.isProfileComplete());
@@ -79,7 +83,7 @@ class ProfileCompletionControllerTest {
 
     @Test
     void accessTokenUsedAsProfileToken_returns401_withHelpfulMessage() throws Exception {
-        complete(jwtService.generateToken("alice@example.com", "CUSTOMER"), "Alice", "9000000001")
+        complete(jwtService.generateToken(1L, "alice@example.com", "CUSTOMER"), "Alice", "9000000001")
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("access token")));
     }

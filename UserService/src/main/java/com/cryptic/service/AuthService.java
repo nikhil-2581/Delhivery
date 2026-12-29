@@ -42,7 +42,7 @@ public class AuthService {
         );
         userRepository.save(user);
 
-        String token = jwtService.generateToken(user.getEmail(), role.name());
+        String token = jwtService.generateToken(user.getId(), user.getEmail(), role.name());
         return new AuthResponse(token, user.getEmail(), role.name());
     }
 
@@ -54,7 +54,7 @@ public class AuthService {
             throw new IllegalArgumentException("Invalid email or password");
         }
 
-        String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
+        String token = jwtService.generateToken(user.getId(), user.getEmail(), user.getRole().name());
         return new AuthResponse(token, user.getEmail(), user.getRole().name());
     }
 }
