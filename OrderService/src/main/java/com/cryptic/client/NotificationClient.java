@@ -1,6 +1,8 @@
 package com.cryptic.client;
 
 import com.cryptic.model.Order;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
@@ -9,6 +11,7 @@ import java.util.Map;
 
 @Component
 public class NotificationClient {
+    private static final Logger log = LoggerFactory.getLogger(NotificationClient.class);
     private final RestTemplate restTemplate;
     private final String notificationUrl;
 
@@ -39,7 +42,8 @@ public class NotificationClient {
                     Map.class
             );
         } catch (Exception e) {
-            // notification failure must never break order flow
+            // notification failure must never break order flow, but it must be visible
+            log.warn("Notification to {} failed: {}", email, e.getMessage());
         }
     }
 }
