@@ -30,7 +30,7 @@ IDE: IntelliJ IDEA on macOS. Check `docker-compose.yml` for the real host ports 
 - 2 Tests (unit, MockMvc, integration with H2): re-verified 2026-12-30, all three services green
 - 3 PostgreSQL + MongoDB + Flyway + Docker Compose: done
 - 4 JWT security and roles: done
-- 5 OAuth2 login (Google, GitHub) with profile completion: code complete 2026-12-30 (109 tests green: User 53, Order 51, Notification 5). Gate before push: manual run of the NEW rows in testing.md, then the history scrub (blocker 3).
+- 5 OAuth2 login (Google, GitHub) with profile completion: code complete 2026-12-30 (109 tests green: User 53, Order 51, Notification 5). Manual NEW rows in testing.md passed 2026-12-30; history scrubbed. Ready to push `ownership-fix`.
   - New OAuth2 user -> 202 `PROFILE_INCOMPLETE` -> `POST /auth/oauth2/complete-profile` (profileToken, name, phone in the body) -> JWT. Existing user -> JWT directly.
   - Also done 2026-12-30: customer self-cancel `POST /orders/{id}/cancel`, OrderService returns 401 (not 403) without a token, RestTemplate timeouts (2s/3s), NotificationService tests and input validation, config cleanup.
 - 6 Docker per service, Compose orchestration, LocalStack (S3, SQS): not started
@@ -48,7 +48,7 @@ Rule: do not start the next edition until the current one is stable and its test
 - BLOCKERS before starting Edition 6 (do not skip):
   1. DONE (2026-12-29): ownership. Access tokens carry a signed `uid` claim (required by both services). `POST /orders` takes no `userId`; the owner comes from `GET /users/me`. `/users/{id}` and its addresses are self or ADMIN; `GET /users/{id}/contact` is DRIVER/ADMIN; `GET /orders/{id}` is owner, DRIVER or ADMIN; `GET /orders/user/{userId}` is self or ADMIN.
   2. DONE (2026-12-30): `POST /users/me/addresses` (201) and `GET /users/me/addresses`. The first address becomes the default; a new default demotes the old one in the same transaction.
-  3. Git history: 9 local commits still contain literal OAuth client ids/secrets (origin/main has none). Scrub them before any push; never push local main as is.
+  3. DONE (2026-12-30): history scrubbed on `ownership-fix`. Only 2 local commits held real credentials (`edition 5` in application.properties, and a tracked `.env`); they were squashed into one clean commit on top of origin/main. Files unchanged, scan clean, branch fast-forwards origin/main. `main`, `backup-before-secret-cleanup` and `backup-ownership-fix-pre-scrub` still contain the old commits: never push them; delete them once the push is done.
 - Secrets live in environment variables (`.env`, gitignored; template in `.env.example`): `JWT_SECRET`, `DB_PASSWORD`, `MONGO_PASSWORD`, Google and GitHub client ids/secrets. IntelliJ run configurations must load `.env`. Never commit real values.
 
 ## Working agreement

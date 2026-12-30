@@ -1,7 +1,6 @@
 # Manual end-to-end testing
 
-Last full manual run: 2026-12-30 (stages 1-7 passed before the latest changes).
-Pending manual run before the next push: rows marked NEW below.
+Last full manual run: 2026-12-30 (all stages, including the rows marked NEW, passed).
 
 Use Bruno or Postman for every request except the OAuth2 login start, which needs a browser (redirects to Google/GitHub and back).
 
