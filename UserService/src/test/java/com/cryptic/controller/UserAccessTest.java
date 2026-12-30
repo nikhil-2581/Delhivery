@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -26,6 +27,7 @@ import java.util.Optional;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Who may read whose data. Real tokens go through the real filter chain. */
@@ -96,5 +98,49 @@ class UserAccessTest {
             getAs(BOB, "CUSTOMER", path).andExpect(status().isForbidden());
             getAs(50L, "DRIVER", path).andExpect(status().isForbidden());
         }
+    }
+
+    private ResultActions postAddressAs(long callerId, String body) throws Exception {
+        return mockMvc.perform(post("/users/me/addresses")
+                .header("Authorization",
+                        "Bearer " + jwtService.generateToken(callerId, "caller@example.com", "CUSTOMER"))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void addMyAddress_savesForTheTokensUser_andReturns201() throws Exception {
+        User alice = userService.findById(ALICE).orElseThrow();
+        when(userService.addAddress(ALICE, "Work", "91 Koramangala", "Bengaluru", "560034", true))
+                .thenReturn(new Address(alice, "Work", "91 Koramangala", "Bengaluru", "560034", true));
+
+        postAddressAs(ALICE, """
+                {"label":"Work","line1":"91 Koramangala","city":"Bengaluru",
+                 "pincode":"560034","isDefault":true}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.label").value("Work"))
+                .andExpect(jsonPath("$.isDefault").value(true));
+    }
+
+    @Test
+    void addMyAddress_missingField_returns400() throws Exception {
+        postAddressAs(ALICE, "{\"label\":\"Work\",\"city\":\"Bengaluru\",\"pincode\":\"560034\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").exists());
+    }
+
+    @Test
+    void addMyAddress_withoutToken_returns401() throws Exception {
+        mockMvc.perform(post("/users/me/addresses")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void myAddresses_newUserWithNoAddresses_returnsEmptyList() throws Exception {
+        when(userService.getAddresses(BOB)).thenReturn(List.of());
+
+        getAs(BOB, "CUSTOMER", "/users/me/addresses")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
     }
 }

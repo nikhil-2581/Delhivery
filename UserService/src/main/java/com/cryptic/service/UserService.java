@@ -35,21 +35,23 @@ public class UserService {
         return addressRepository.findByUserIdAndIsDefaultTrue(userId);
     }
 
-    @Transactional
+    /**
+     * Adds an address for the user. A user always has exactly one default once they
+     * have any address: the first one becomes the default automatically, and adding
+     * a new default demotes the old one in the same transaction.
+     */
     public Address addAddress(Long userId, String label, String line1,
                               String city, String pincode, boolean isDefault) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
 
-        if (isDefault) {
-            addressRepository.findByUserIdAndIsDefaultTrue(userId)
-                    .ifPresent(existing -> {
-                        throw new IllegalStateException(
-                                "A default address already exists. Update it first.");
-                    });
+        Optional<Address> currentDefault = addressRepository.findByUserIdAndIsDefaultTrue(userId);
+        boolean makeDefault = isDefault || currentDefault.isEmpty();
+        if (makeDefault) {
+            currentDefault.ifPresent(existing -> existing.setDefault(false));
         }
 
         return addressRepository.save(
-                new Address(user, label, line1, city, pincode, isDefault));
+                new Address(user, label.trim(), line1.trim(), city.trim(), pincode.trim(), makeDefault));
     }
 }

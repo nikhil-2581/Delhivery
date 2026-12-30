@@ -45,7 +45,7 @@ Rule: do not start the next edition until the current one is stable and its test
 - DECISION (2026-12-28): Flyway is paused until the very last edition (and only if needed). Services run with `spring.flyway.enabled=false` and `ddl-auto=update`. The V1-V5 files are stale and ignored; do not edit them. `role` is now a plain `@Enumerated(STRING)` varchar(20) (fixed 2026-12-30, local column converted, fresh-database boot verified).
 - BLOCKERS before starting Edition 6 (do not skip):
   1. DONE (2026-12-29): ownership. Access tokens carry a signed `uid` claim (required by both services). `POST /orders` takes no `userId`; the owner comes from `GET /users/me`. `/users/{id}` and its addresses are self or ADMIN; `GET /users/{id}/contact` is DRIVER/ADMIN; `GET /orders/{id}` is owner, DRIVER or ADMIN; `GET /orders/user/{userId}` is self or ADMIN.
-  2. No endpoint creates an address, so newly registered users cannot place orders (a default address is required). `UserService.addAddress` exists but is not exposed.
+  2. DONE (2026-12-30): `POST /users/me/addresses` (201) and `GET /users/me/addresses`. The first address becomes the default; a new default demotes the old one in the same transaction.
   3. Git history: 9 local commits still contain literal OAuth client ids/secrets (origin/main has none). Scrub them before any push; never push local main as is.
 - Secrets live in environment variables (`.env`, gitignored; template in `.env.example`): `JWT_SECRET`, `DB_PASSWORD`, `MONGO_PASSWORD`, Google and GitHub client ids/secrets. IntelliJ run configurations must load `.env`. Never commit real values.
 

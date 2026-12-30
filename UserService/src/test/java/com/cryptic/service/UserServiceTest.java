@@ -16,6 +16,10 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -84,5 +88,50 @@ public class UserServiceTest {
         when(addressRepository.findByUserId(999L)).thenReturn(List.of());
 
         assertThat(userService.getAddresses(999L)).isEmpty();
+    }
+
+    @Test
+    void addAddress_firstAddress_becomesDefaultEvenIfNotRequested() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(addressRepository.findByUserIdAndIsDefaultTrue(1L)).thenReturn(Optional.empty());
+        when(addressRepository.save(any(Address.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Address saved = userService.addAddress(1L, " Home ", "12 MG Road", "Bengaluru", "560001", false);
+
+        assertThat(saved.isDefault()).isTrue();
+        assertThat(saved.getLabel()).isEqualTo("Home");
+    }
+
+    @Test
+    void addAddress_newDefault_demotesThePreviousDefault() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(addressRepository.findByUserIdAndIsDefaultTrue(1L)).thenReturn(Optional.of(homeAddress));
+        when(addressRepository.save(any(Address.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Address saved = userService.addAddress(1L, "Work", "91 Koramangala", "Bengaluru", "560034", true);
+
+        assertThat(saved.isDefault()).isTrue();
+        assertThat(homeAddress.isDefault()).isFalse();
+    }
+
+    @Test
+    void addAddress_nonDefault_keepsTheExistingDefault() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(addressRepository.findByUserIdAndIsDefaultTrue(1L)).thenReturn(Optional.of(homeAddress));
+        when(addressRepository.save(any(Address.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Address saved = userService.addAddress(1L, "Work", "91 Koramangala", "Bengaluru", "560034", false);
+
+        assertThat(saved.isDefault()).isFalse();
+        assertThat(homeAddress.isDefault()).isTrue();
+    }
+
+    @Test
+    void addAddress_unknownUser_throwsAndSavesNothing() {
+        when(userRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> userService.addAddress(999L, "Home", "x", "y", "z", true))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(addressRepository, never()).save(any());
     }
 }

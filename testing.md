@@ -63,6 +63,10 @@ Status codes: 401 means no/invalid/expired token (log in again); 403 means valid
 | 2.4 | same | admin | 200 |
 | 2.5 | `GET {{user}}/users/{{aliceId}}/contact` | Dan / bob | 200 / 403 |
 | 2.6 | `GET {{user}}/users/me` | No Auth | 401 |
+| 2.7 | `POST {{user}}/users/me/addresses` `{"label":"Office","line1":"7 Residency Rd","city":"Bengaluru","pincode":"560025"}` | newly registered user | 201, `isDefault: true` (first address is always default) |
+| 2.8 | same with `"isDefault":true` | alice | 201; then 2.2 returns the new address and the old one is no longer default |
+| 2.9 | `POST {{user}}/users/me/addresses` missing `line1` | alice | 400 |
+| 2.10 | `GET {{user}}/users/me/addresses` | new user before 2.7 | 200, `[]` |
 
 ### Stage 3: place an order (OrderService -> UserService, pricing, notification)
 
@@ -75,7 +79,7 @@ Body:
 |---|---|---|---|
 | 3.1 | `POST {{order}}/orders` | alice | 200, status PLACED, subtotal 500, discount 50, delivery address set; save `orderId` |
 | 3.2 | same | Dan or admin | 403 (only CUSTOMER orders) |
-| 3.3 | same | newly registered user | 400 (no default address; known gap, no address-create endpoint yet) |
+| 3.3 | same | newly registered user without an address | 400 (no default address); after 2.7 it returns 200 |
 
 Coupons: `FIRST10`, `SAVE50`, `FLAT100` (see `PricingService`).
 

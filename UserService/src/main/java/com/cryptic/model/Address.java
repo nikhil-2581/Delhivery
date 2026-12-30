@@ -50,4 +50,6 @@ public class Address {
 
     @JsonProperty("isDefault")
     public boolean isDefault() { return isDefault; }
+
+    public void setDefault(boolean isDefault) { this.isDefault = isDefault; }
 }
