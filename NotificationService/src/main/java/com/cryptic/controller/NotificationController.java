@@ -24,6 +24,10 @@ public class NotificationController {
     @PostMapping("/send")
     public ResponseEntity<Map<String, String>> send(
             @RequestBody NotificationRequest request) {
+        if (isBlank(request.recipient()) || isBlank(request.channel())) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "recipient and channel are required"));
+        }
 
         log.info("[{}] To: {} | Subject: {}",
                 request.channel(), request.recipient(), request.subject());
@@ -45,5 +49,9 @@ public class NotificationController {
     public ResponseEntity<List<NotificationLog>> getLogs(
             @PathVariable String recipient) {
         return ResponseEntity.ok(logRepository.findByRecipient(recipient));
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
     }
 }
