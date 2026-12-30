@@ -6,6 +6,7 @@ import com.cryptic.dto.PlaceOrderRequest;
 import com.cryptic.model.*;
 import com.cryptic.repo.OrderRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -78,6 +79,27 @@ public class OrderService {
         Order saved = orderRepository.save(order);
         userClient.getContact(order.getUserId())
                 .ifPresent(u -> notificationClient.notifyStatusChange(u.email(), saved));
+        return saved;
+    }
+
+    /**
+     * A customer cancels their own order. Ownership is checked against the verified
+     * caller id; the state machine still decides whether cancelling is allowed.
+     */
+    @Transactional
+    public Order cancelByOwner(Long orderId, Long callerId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        if (!order.getUserId().equals(callerId)) {
+            throw new AccessDeniedException("You can only cancel your own orders");
+        }
+
+        statusService.validate(order.getStatus(), OrderStatus.CANCELLED);
+        order.updateStatus(OrderStatus.CANCELLED);
+
+        Order saved = orderRepository.save(order);
+        // the caller is the owner, so their own profile has the email; no DRIVER-only lookup
+        userClient.getMe().ifPresent(u -> notificationClient.notifyStatusChange(u.getEmail(), saved));
         return saved;
     }
 

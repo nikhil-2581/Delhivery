@@ -161,4 +161,43 @@ public class OrderServiceTest {
         assertThat(orderService.findByUser(1L)).hasSize(2);
         assertThat(orderService.findByUser(2L)).isEmpty();
     }
+
+    private Order aliceOrder(OrderStatus status) {
+        return new Order(1L, status, "12 MG Road, Bengaluru",
+                new BigDecimal("80.00"), new BigDecimal("30.00"),
+                new BigDecimal("0.00"), new BigDecimal("110.00"));
+    }
+
+    @Test
+    void cancelByOwner_placedOrder_cancelsAndNotifiesOwner() {
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(aliceOrder(OrderStatus.PLACED)));
+        when(orderRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(userClient.getMe()).thenReturn(Optional.of(alice));
+
+        Order cancelled = orderService.cancelByOwner(1L, 1L);
+
+        assertThat(cancelled.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        verify(notificationClient).notifyStatusChange(eq("alice@example.com"), any());
+    }
+
+    @Test
+    void cancelByOwner_someoneElsesOrder_isDeniedAndUnchanged() {
+        Order order = aliceOrder(OrderStatus.PLACED);
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> orderService.cancelByOwner(1L, 2L))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PLACED);
+        verify(orderRepository, never()).save(any());
+        verifyNoInteractions(notificationClient);
+    }
+
+    @Test
+    void cancelByOwner_afterPreparing_isRejectedByStateMachine() {
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(aliceOrder(OrderStatus.PREPARING)));
+
+        assertThatThrownBy(() -> orderService.cancelByOwner(1L, 1L))
+                .isInstanceOf(IllegalStateException.class);
+        verify(orderRepository, never()).save(any());
+    }
 }

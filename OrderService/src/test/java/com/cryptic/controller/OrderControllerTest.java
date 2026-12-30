@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -139,9 +140,9 @@ public class OrderControllerTest {
             "{\"items\": [{\"name\": \"X\", \"quantity\": 1, \"unitPrice\": 100.0}]}";
 
     @Test
-    void placeOrder_withoutToken_isRejected() throws Exception {
+    void placeOrder_withoutToken_returns401() throws Exception {
         mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(PLACE_BODY))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -197,5 +198,48 @@ public class OrderControllerTest {
         mockMvc.perform(get("/orders/user/1").with(caller(99L, "ADMIN"))).andExpect(status().isOk());
         mockMvc.perform(get("/orders/user/1").with(caller(2L, "CUSTOMER"))).andExpect(status().isForbidden());
         mockMvc.perform(get("/orders/user/1").with(caller(50L, "DRIVER"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void cancelOrder_ownerCustomer_returns200() throws Exception {
+        when(orderService.cancelByOwner(1L, 1L)).thenReturn(sampleOrder(OrderStatus.CANCELLED));
+
+        mockMvc.perform(post("/orders/1/cancel").with(caller(1L, "CUSTOMER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void cancelOrder_notOwner_returns403() throws Exception {
+        when(orderService.cancelByOwner(1L, 2L)).thenThrow(
+                new org.springframework.security.access.AccessDeniedException("not yours"));
+
+        mockMvc.perform(post("/orders/1/cancel").with(caller(2L, "CUSTOMER")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void cancelOrder_tooLate_returns400() throws Exception {
+        when(orderService.cancelByOwner(1L, 1L)).thenThrow(
+                new IllegalStateException("Cannot transition from PREPARING to CANCELLED"));
+
+        mockMvc.perform(post("/orders/1/cancel").with(caller(1L, "CUSTOMER")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Cannot transition from PREPARING to CANCELLED"));
+    }
+
+    @Test
+    void cancelOrder_unknownOrder_returns404() throws Exception {
+        when(orderService.cancelByOwner(9L, 1L)).thenThrow(new IllegalArgumentException("Order not found: 9"));
+
+        mockMvc.perform(post("/orders/9/cancel").with(caller(1L, "CUSTOMER")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void cancelOrder_isForCustomersOnly() throws Exception {
+        mockMvc.perform(post("/orders/1/cancel").with(caller(50L, "DRIVER"))).andExpect(status().isForbidden());
+        mockMvc.perform(post("/orders/1/cancel")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(orderService);
     }
 }
