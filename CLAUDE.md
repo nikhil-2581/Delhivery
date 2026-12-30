@@ -27,11 +27,12 @@ IDE: IntelliJ IDEA on macOS. Check `docker-compose.yml` for the real host ports 
 
 - 1 Basic REST microservices: done
 - 1.5 Domain modelling (lifecycle, pricing, addresses, notification stub): done
-- 2 Tests (unit, MockMvc, integration with H2): done at the time, needs re-verification after editions 4 and 5
+- 2 Tests (unit, MockMvc, integration with H2): re-verified 2026-12-30, all three services green
 - 3 PostgreSQL + MongoDB + Flyway + Docker Compose: done
 - 4 JWT security and roles: done
-- 5 OAuth2 login (Google, GitHub) with profile completion: verified end to end on 2026-12-28 (GitHub new user, Google existing user, tests green). Remaining gate: the Edition 6 blockers below.
-  - New OAuth2 user -> 202 `PROFILE_INCOMPLETE` -> `POST /auth/oauth2/complete-profile` (name, phone) -> JWT. Existing user -> JWT directly.
+- 5 OAuth2 login (Google, GitHub) with profile completion: code complete 2026-12-30 (109 tests green: User 53, Order 51, Notification 5). Gate before push: manual run of the NEW rows in testing.md, then the history scrub (blocker 3).
+  - New OAuth2 user -> 202 `PROFILE_INCOMPLETE` -> `POST /auth/oauth2/complete-profile` (profileToken, name, phone in the body) -> JWT. Existing user -> JWT directly.
+  - Also done 2026-12-30: customer self-cancel `POST /orders/{id}/cancel`, OrderService returns 401 (not 403) without a token, RestTemplate timeouts (2s/3s), NotificationService tests and input validation, config cleanup.
 - 6 Docker per service, Compose orchestration, LocalStack (S3, SQS): not started
 - 7 Kafka events (ORDER_CREATED, ORDER_COMPLETED, tracking-service location updates): not started
 - 8 Observability (JSON logs/ELK, Prometheus + Grafana, OpenTelemetry + Jaeger): not started
@@ -42,6 +43,7 @@ Rule: do not start the next edition until the current one is stable and its test
 
 ## Known problems to fix first
 
+- Edition 6 prerequisite: no service POM declares `spring-boot-maven-plugin`, so `mvn package` builds a non-executable jar. Add it before writing Dockerfiles.
 - DECISION (2026-12-28): Flyway is paused until the very last edition (and only if needed). Services run with `spring.flyway.enabled=false` and `ddl-auto=update`. The V1-V5 files are stale and ignored; do not edit them. `role` is now a plain `@Enumerated(STRING)` varchar(20) (fixed 2026-12-30, local column converted, fresh-database boot verified).
 - BLOCKERS before starting Edition 6 (do not skip):
   1. DONE (2026-12-29): ownership. Access tokens carry a signed `uid` claim (required by both services). `POST /orders` takes no `userId`; the owner comes from `GET /users/me`. `/users/{id}` and its addresses are self or ADMIN; `GET /users/{id}/contact` is DRIVER/ADMIN; `GET /orders/{id}` is owner, DRIVER or ADMIN; `GET /orders/user/{userId}` is self or ADMIN.
