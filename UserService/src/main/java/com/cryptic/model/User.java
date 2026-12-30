@@ -2,8 +2,6 @@ package com.cryptic.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,9 +26,10 @@ public class User {
     @Column(name = "password_hash")
     private String passwordHash;  // nullable — OAuth2 users have no password
 
+    // Plain varchar, not a Postgres named enum: the schema comes from Hibernate
+    // (Flyway is paused), and Hibernate cannot create a named enum type.
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(name = "role", nullable = false, columnDefinition = "user_role")
+    @Column(name = "role", nullable = false, length = 20)
     private Role role;
 
     @Column(name = "provider")

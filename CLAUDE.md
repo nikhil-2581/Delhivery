@@ -42,7 +42,7 @@ Rule: do not start the next edition until the current one is stable and its test
 
 ## Known problems to fix first
 
-- DECISION (2026-12-28): Flyway is paused until the very last edition (and only if needed). Services run with `spring.flyway.enabled=false` and `ddl-auto=update`. The V1-V5 files are stale and ignored; do not edit them. Known consequence: on a brand-new database UserService fails with `type "user_role" does not exist` (the entity uses a Postgres named enum that only the old V4 migration created). Fix before Edition 6 (fresh containers): map `role` as a plain `@Enumerated(STRING)` varchar and convert the local column once.
+- DECISION (2026-12-28): Flyway is paused until the very last edition (and only if needed). Services run with `spring.flyway.enabled=false` and `ddl-auto=update`. The V1-V5 files are stale and ignored; do not edit them. `role` is now a plain `@Enumerated(STRING)` varchar(20) (fixed 2026-12-30, local column converted, fresh-database boot verified).
 - BLOCKERS before starting Edition 6 (do not skip):
   1. DONE (2026-12-29): ownership. Access tokens carry a signed `uid` claim (required by both services). `POST /orders` takes no `userId`; the owner comes from `GET /users/me`. `/users/{id}` and its addresses are self or ADMIN; `GET /users/{id}/contact` is DRIVER/ADMIN; `GET /orders/{id}` is owner, DRIVER or ADMIN; `GET /orders/user/{userId}` is self or ADMIN.
   2. No endpoint creates an address, so newly registered users cannot place orders (a default address is required). `UserService.addAddress` exists but is not exposed.
