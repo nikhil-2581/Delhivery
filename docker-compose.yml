@@ -6,7 +6,6 @@ services:
     environment:
       POSTGRES_USER: delihvery
       POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: userdb,orderdb
     ports:
       - "5431:5432"
     volumes:
